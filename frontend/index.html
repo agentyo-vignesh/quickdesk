@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>QuickDesk · AI-assisted support</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>QuickDesk</h1>
+    <p>Raise a ticket. AI sets the category and priority and drafts a reply for the agent.</p>
+  </header>
+
+  <main>
+    <section class="card">
+      <h2>New ticket</h2>
+      <form id="ticket-form" novalidate>
+        <div class="row">
+          <label>Name <input name="name" maxlength="100" required></label>
+          <label>Email <input name="email" type="email" maxlength="200" required></label>
+        </div>
+        <label>Subject <input name="subject" maxlength="200" required></label>
+        <label>Description <textarea name="description" rows="5" maxlength="4000" required></textarea></label>
+        <button type="submit" id="submit-btn">Submit ticket</button>
+        <p id="form-msg" role="status"></p>
+      </form>
+    </section>
+
+    <section class="card">
+      <div class="list-head">
+        <h2>Agent dashboard</h2>
+        <button type="button" id="refresh-btn" class="secondary">Refresh</button>
+      </div>
+      <p id="served-by" class="muted"></p>
+      <div id="tickets"><p class="muted">Loading…</p></div>
+    </section>
+  </main>
+
+  <template id="ticket-tpl">
+    <article class="ticket">
+      <div class="ticket-top">
+        <span class="id"></span>
+        <strong class="subject"></strong>
+        <span class="badge category"></span>
+        <span class="badge priority"></span>
+        <select class="status" aria-label="Status">
+          <option>Open</option><option>In progress</option><option>Resolved</option>
+        </select>
+      </div>
+      <p class="meta muted"></p>
+      <p class="description"></p>
+      <details>
+        <summary>AI reply draft</summary>
+        <p class="reply"></p>
+      </details>
+    </article>
+  </template>
+
+  <script src="app.js"></script>
+</body>
+</html>

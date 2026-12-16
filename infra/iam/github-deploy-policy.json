@@ -1,0 +1,41 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "FrontendBucketSync",
+      "Effect": "Allow",
+      "Action": ["s3:ListBucket"],
+      "Resource": "arn:aws:s3:::quickdesk-frontend-CHANGE-ME"
+    },
+    {
+      "Sid": "FrontendObjects",
+      "Effect": "Allow",
+      "Action": ["s3:PutObject", "s3:DeleteObject"],
+      "Resource": "arn:aws:s3:::quickdesk-frontend-CHANGE-ME/*"
+    },
+    {
+      "Sid": "UploadAppBuild",
+      "Effect": "Allow",
+      "Action": ["s3:PutObject"],
+      "Resource": "arn:aws:s3:::quickdesk-artifacts-CHANGE-ME/quickdesk/*"
+    },
+    {
+      "Sid": "InvalidateCdn",
+      "Effect": "Allow",
+      "Action": "cloudfront:CreateInvalidation",
+      "Resource": "arn:aws:cloudfront::ACCOUNT_ID:distribution/DISTRIBUTION_ID"
+    },
+    {
+      "Sid": "RollOutApi",
+      "Effect": "Allow",
+      "Action": "autoscaling:StartInstanceRefresh",
+      "Resource": "arn:aws:autoscaling:ap-south-1:ACCOUNT_ID:autoScalingGroup:*:autoScalingGroupName/quickdesk-asg"
+    },
+    {
+      "Sid": "WatchRollout",
+      "Effect": "Allow",
+      "Action": "autoscaling:DescribeInstanceRefreshes",
+      "Resource": "*"
+    }
+  ]
+}
