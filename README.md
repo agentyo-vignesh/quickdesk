@@ -72,6 +72,8 @@ curl -s -X POST localhost:3000/api/tickets -H 'content-type: application/json' \
 
 ## Build it on AWS (console, region ap-south-1)
 
+Step-by-step version with a check after every step: [docs/phase-2-aws-checklist.md](docs/phase-2-aws-checklist.md).
+
 1. **VPC**: `10.0.0.0/16`, 2 AZs. Per AZ: public, private app and isolated DB subnets. Internet gateway,
    one NAT gateway in AZ a. Private route table → NAT. DB route table has no internet route.
 2. **Security groups** (reference SGs, not IPs):
