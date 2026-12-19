@@ -2,10 +2,13 @@
   "Version": "2012-10-17",
   "Statement": [
     {
-      "Sid": "ReadDbSecret",
+      "Sid": "ReadSecrets",
       "Effect": "Allow",
       "Action": "secretsmanager:GetSecretValue",
-      "Resource": "arn:aws:secretsmanager:ap-south-1:ACCOUNT_ID:secret:rds!db-*"
+      "Resource": [
+        "arn:aws:secretsmanager:ap-south-1:ACCOUNT_ID:secret:rds!db-*",
+        "arn:aws:secretsmanager:ap-south-1:ACCOUNT_ID:secret:quickdesk/agent-key-*"
+      ]
     },
     {
       "Sid": "InvokeNovaViaGlobalProfile",

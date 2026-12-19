@@ -7,11 +7,18 @@ const btn = document.getElementById("submit-btn");
 const list = document.getElementById("tickets");
 const servedBy = document.getElementById("served-by");
 const tpl = document.getElementById("ticket-tpl");
+const loginForm = document.getElementById("login-form");
+const keyInput = document.getElementById("agent-key");
+const logoutBtn = document.getElementById("logout-btn");
+
+// The agent key is kept only for this browser tab (sessionStorage) and sent in a header.
+const KEY_NAME = "quickdesk-agent-key";
+const agentKey = () => sessionStorage.getItem(KEY_NAME) || "";
 
 async function api(path, options = {}) {
   const res = await fetch(API + path, {
-    headers: { "content-type": "application/json" },
     ...options,
+    headers: { "content-type": "application/json", ...(agentKey() && { "x-agent-key": agentKey() }) },
   });
   const by = res.headers.get("x-served-by");
   if (by) servedBy.textContent = `Last response served by ${by}`;
@@ -61,17 +68,47 @@ function alertInline(text) {
   msg.className = "error";
 }
 
+function showMessage(text, className = "muted") {
+  list.replaceChildren();
+  const p = document.createElement("p");
+  p.className = className;
+  p.textContent = text;
+  list.appendChild(p);
+}
+
+function setLocked(locked) {
+  keyInput.parentElement.hidden = !locked;
+  loginForm.querySelector("button[type=submit]").hidden = !locked;
+  logoutBtn.hidden = locked;
+  if (locked) showMessage("Enter the agent key to see tickets.");
+}
+
 async function loadTickets() {
+  if (!agentKey()) return setLocked(true);
   try {
     renderTickets(await api("/tickets"));
   } catch (err) {
-    list.innerHTML = "";
-    const p = document.createElement("p");
-    p.className = "error";
-    p.textContent = `Could not load tickets: ${err.message}`;
-    list.appendChild(p);
+    if (err.message === "agent key required") {
+      sessionStorage.removeItem(KEY_NAME);
+      setLocked(true);
+      return showMessage("Wrong agent key. Try again.", "error");
+    }
+    showMessage(`Could not load tickets: ${err.message}`, "error");
   }
 }
+
+loginForm.addEventListener("submit", (e) => {
+  e.preventDefault();
+  sessionStorage.setItem(KEY_NAME, keyInput.value.trim());
+  keyInput.value = "";
+  setLocked(false);
+  loadTickets();
+});
+
+logoutBtn.addEventListener("click", () => {
+  sessionStorage.removeItem(KEY_NAME);
+  setLocked(true);
+});
 
 form.addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -87,7 +124,7 @@ form.addEventListener("submit", async (e) => {
     msg.className = "ok";
     msg.textContent = `Ticket #${t.id} created · ${t.category} · ${t.priority} priority`;
     form.reset();
-    loadTickets();
+    if (agentKey()) loadTickets();
   } catch (err) {
     alertInline(err.message);
   } finally {
@@ -96,4 +133,5 @@ form.addEventListener("submit", async (e) => {
 });
 
 document.getElementById("refresh-btn").addEventListener("click", loadTickets);
+setLocked(!agentKey());
 loadTickets();

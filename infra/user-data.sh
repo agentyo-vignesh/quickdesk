@@ -10,6 +10,7 @@ ARTIFACT_BUCKET="quickdesk-artifacts-CHANGE-ME"          # bucket the pipeline u
 DB_HOST="quickdesk-db.xxxxxxxx.ap-south-1.rds.amazonaws.com"
 DB_NAME="quickdesk"
 DB_SECRET_ARN="arn:aws:secretsmanager:ap-south-1:111122223333:secret:rds!db-xxxxxxxx"
+AGENT_KEY_SECRET_ARN="arn:aws:secretsmanager:ap-south-1:111122223333:secret:quickdesk/agent-key-xxxxxx"
 BEDROCK_MODEL_ID="global.amazon.nova-2-lite-v1:0"
 # ===================================
 
@@ -50,6 +51,7 @@ DB_HOST=${DB_HOST}
 DB_NAME=${DB_NAME}
 DB_SECRET_ARN=${DB_SECRET_ARN}
 DB_CA_PATH=/opt/quickdesk/rds-ca.pem
+AGENT_KEY_SECRET_ARN=${AGENT_KEY_SECRET_ARN}
 BEDROCK_MODEL_ID=${BEDROCK_MODEL_ID}
 INSTANCE_ID=${INSTANCE_ID}
 AZ=${AZ}

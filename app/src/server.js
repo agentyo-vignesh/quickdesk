@@ -2,6 +2,7 @@
 import express from "express";
 import { query, initSchema, closeDb } from "./db.js";
 import { triageTicket } from "./triage.js";
+import { requireAgent } from "./auth.js";
 
 const PORT = Number(process.env.PORT || 3000);
 const INSTANCE_ID = process.env.INSTANCE_ID || "local";
@@ -32,7 +33,9 @@ app.get("/api/health/db", async (req, res) => {
     await query("SELECT 1");
     res.json({ status: "ok", db: "reachable" });
   } catch (err) {
-    res.status(503).json({ status: "error", db: err.message });
+    // Log the details on the server; do not send them to the browser.
+    console.error(JSON.stringify({ msg: "db health check failed", error: err.code || err.name }));
+    res.status(503).json({ status: "error", db: "unreachable" });
   }
 });
 
@@ -72,8 +75,11 @@ app.post("/api/tickets", async (req, res, next) => {
   }
 });
 
-// Agent dashboard: newest tickets first.
-app.get("/api/tickets", async (req, res, next) => {
+// Check the agent key (used by the dashboard login box).
+app.get("/api/agent/check", requireAgent, (req, res) => res.json({ status: "ok" }));
+
+// Agent dashboard: newest tickets first. Agents only.
+app.get("/api/tickets", requireAgent, async (req, res, next) => {
   try {
     const limit = Math.min(Math.max(Number(req.query.limit) || 50, 1), 200);
     const { rows } = await query("SELECT * FROM tickets ORDER BY created_at DESC LIMIT $1", [limit]);
@@ -83,8 +89,8 @@ app.get("/api/tickets", async (req, res, next) => {
   }
 });
 
-// Agent updates the status.
-app.patch("/api/tickets/:id", async (req, res, next) => {
+// Agent updates the status. Agents only.
+app.patch("/api/tickets/:id", requireAgent, async (req, res, next) => {
   try {
     const id = Number(req.params.id);
     const status = req.body?.status;

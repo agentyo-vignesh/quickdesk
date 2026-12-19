@@ -1,7 +1,11 @@
 // Route tests that need no database or AWS access.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { app } from "../src/server.js";
+// Test-only key, set before the app loads. Not a real secret.
+process.env.AGENT_KEY = "test-agent-key";
+delete process.env.AGENT_KEY_SECRET_ARN;
+const { app } = await import("../src/server.js");
+const AGENT = { "x-agent-key": "test-agent-key" };
 
 let server;
 let base;
@@ -34,7 +38,7 @@ test("POST /api/tickets rejects bad input before calling Bedrock or the DB", asy
 test("PATCH /api/tickets/:id rejects an unknown status", async () => {
   const res = await fetch(`${base}/api/tickets/1`, {
     method: "PATCH",
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", ...AGENT },
     body: JSON.stringify({ status: "Closed" }),
   });
   assert.equal(res.status, 400);
@@ -52,4 +56,28 @@ test("invalid JSON body returns 400", async () => {
 test("unknown API route returns 404 JSON", async () => {
   const res = await fetch(`${base}/api/nope`);
   assert.equal(res.status, 404);
+});
+
+test("GET /api/tickets needs the agent key", async () => {
+  const res = await fetch(`${base}/api/tickets`);
+  assert.equal(res.status, 401);
+});
+
+test("a wrong agent key is rejected", async () => {
+  const res = await fetch(`${base}/api/agent/check`, { headers: { "x-agent-key": "wrong" } });
+  assert.equal(res.status, 401);
+});
+
+test("PATCH /api/tickets/:id needs the agent key", async () => {
+  const res = await fetch(`${base}/api/tickets/1`, {
+    method: "PATCH",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ status: "Resolved" }),
+  });
+  assert.equal(res.status, 401);
+});
+
+test("the right agent key passes the check", async () => {
+  const res = await fetch(`${base}/api/agent/check`, { headers: AGENT });
+  assert.equal(res.status, 200);
 });

@@ -32,8 +32,15 @@
         <h2>Agent dashboard</h2>
         <button type="button" id="refresh-btn" class="secondary">Refresh</button>
       </div>
+      <form id="login-form" class="row">
+        <label>Agent key <input id="agent-key" type="password" autocomplete="current-password" required></label>
+        <div class="login-actions">
+          <button type="submit">Unlock dashboard</button>
+          <button type="button" id="logout-btn" class="secondary" hidden>Lock</button>
+        </div>
+      </form>
       <p id="served-by" class="muted"></p>
-      <div id="tickets"><p class="muted">Loading…</p></div>
+      <div id="tickets"><p class="muted">Enter the agent key to see tickets.</p></div>
     </section>
   </main>
 

@@ -19,6 +19,7 @@ quickdesk/
 ├── app/                      # API (Node.js 22, Express, pg, AWS SDK v3)
 │   ├── src/server.js         # routes: /api/health, /api/health/db, /api/tickets
 │   ├── src/db.js             # RDS connection: Secrets Manager + TLS, retry on password rotation
+│   ├── src/auth.js           # agent key check for the dashboard routes
 │   ├── src/triage.js         # Bedrock Converse call + safe JSON parsing
 │   ├── db/schema.sql         # tickets table (created automatically at startup)
 │   └── test/                 # node --test (no AWS or DB needed)
@@ -36,8 +37,13 @@ quickdesk/
 | GET | `/api/health` | ALB health check (no DB call) |
 | GET | `/api/health/db` | Checks this instance can reach RDS |
 | POST | `/api/tickets` | `{name, email, subject, description}` → Bedrock triage → saved ticket |
-| GET | `/api/tickets?limit=50` | Newest tickets for the agent dashboard |
-| PATCH | `/api/tickets/:id` | `{status: "Open" \| "In progress" \| "Resolved"}` |
+| GET | `/api/tickets?limit=50` | Newest tickets for the agent dashboard (**agent key**) |
+| PATCH | `/api/tickets/:id` | `{status: "Open" \| "In progress" \| "Resolved"}` (**agent key**) |
+| GET | `/api/agent/check` | Checks an agent key (**agent key**) |
+
+**Agent key.** Anyone can raise a ticket, but only agents can see or change tickets (they contain customer
+names and emails). Agents type a shared key into the dashboard; the browser sends it in the `x-agent-key`
+header. On AWS the key is stored in Secrets Manager; the app never has it in code or config files.
 
 Every response has an `x-served-by` header with the instance ID and AZ, so you can watch the ALB spread requests.
 
@@ -55,6 +61,8 @@ npm install
 npm test
 
 # Uses your local AWS profile for Bedrock (needs model access in ap-south-1)
+# Pick any local agent key; you type the same value into the dashboard.
+export AGENT_KEY=choose-a-local-key
 DB_USER=qd DB_PASSWORD=qdpass DB_SSL=false AWS_REGION=ap-south-1 npm start
 
 curl -s localhost:3000/api/health
@@ -73,23 +81,26 @@ curl -s -X POST localhost:3000/api/tickets -H 'content-type: application/json' \
 3. **RDS PostgreSQL** (`db.t4g.micro`, single-AZ): isolated subnets, `DB-SG`, initial database name `quickdesk`,
    **Manage master credentials in AWS Secrets Manager** on. Note the endpoint and secret ARN.
 4. **S3**: `quickdesk-frontend-<you>` (block public access on) and `quickdesk-artifacts-<you>`.
-5. **First app build**: run `npm ci --omit=dev` in `app/`, then
+5. **Agent key**: Secrets Manager → Store a new secret → *Other type of secret* → **Plaintext** tab,
+   paste a long random value (for example from `openssl rand -base64 24`), name it `quickdesk/agent-key`.
+   Note the secret ARN. Share the key with agents privately, never in chat or Git.
+6. **First app build**: run `npm ci --omit=dev` in `app/`, then
    `tar -czf app.tar.gz src db package.json package-lock.json node_modules`, and upload it as
    `quickdesk/app-latest.tar.gz` to the artifacts bucket (console upload is fine).
-6. **IAM role for EC2**: `AmazonSSMManagedInstanceCore` + `infra/iam/ec2-app-role-policy.json`
+7. **IAM role for EC2**: `AmazonSSMManagedInstanceCore` + `infra/iam/ec2-app-role-policy.json`
    (replace `ACCOUNT_ID` and bucket name).
-7. **Bedrock**: open the Bedrock console in ap-south-1 and confirm Nova 2 Lite is available to your account.
-8. **Launch template**: Ubuntu 24.04, `t3.micro`, `App-SG`, the EC2 role, no key pair, user data =
+8. **Bedrock**: open the Bedrock console in ap-south-1 and confirm Nova 2 Lite is available to your account.
+9. **Launch template**: Ubuntu 24.04, `t3.micro`, `App-SG`, the EC2 role, no key pair, user data =
    `infra/user-data.sh` with your values filled in.
-9. **Target group**: instances, HTTP 3000, health check `/api/health`.
-10. **Internal ALB** in the private app subnets with `ALB-SG`, listener → target group.
-11. **Auto Scaling group** `quickdesk-asg`: private app subnets, min 2 / desired 2 / max 4, attach the target group,
+10. **Target group**: instances, HTTP 3000, health check `/api/health`.
+11. **Internal ALB** in the private app subnets with `ALB-SG`, listener → target group.
+12. **Auto Scaling group** `quickdesk-asg`: private app subnets, min 2 / desired 2 / max 4, attach the target group,
     ELB health checks on.
-12. **CloudFront**: origin 1 = S3 bucket with OAC (default behavior). Create a **VPC origin** for the internal ALB,
+13. **CloudFront**: origin 1 = S3 bucket with OAC (default behavior). Create a **VPC origin** for the internal ALB,
     add it as origin 2, behavior `/api/*` with all HTTP methods, cache policy `CachingDisabled`,
     origin request policy `AllViewerExceptHostHeader`. Default root object `index.html`.
-13. **CloudWatch**: alarms on ALB `HTTPCode_Target_5XX_Count` and ASG CPU → SNS topic with your email.
-14. **Route 53** (optional): alias record → CloudFront distribution.
+14. **CloudWatch**: alarms on ALB `HTTPCode_Target_5XX_Count` and ASG CPU → SNS topic with your email.
+15. **Route 53** (optional): alias record → CloudFront distribution.
 
 ## CI/CD with GitHub Actions
 
@@ -120,6 +131,7 @@ curl -s -X POST localhost:3000/api/tickets -H 'content-type: application/json' \
 | Terminate one EC2 instance | ALB keeps serving; ASG launches a replacement | Nothing: watch the ASG activity |
 | Change the target group health check path to `/health` | Targets go unhealthy, CloudFront returns 502/503 | Path `/api/health` |
 | Give the EC2 role only the inference-profile ARN | Tickets saved with `ai_status=failed`, `AccessDeniedException` in logs | Add the foundation-model ARN too |
+| Open the dashboard without the agent key | Tickets stay hidden, API returns 401 | Enter the key from Secrets Manager |
 | Rotate the RDS secret | App reconnects with the new password (see logs) | Nothing: `db.js` retries once |
 
 App logs on an instance: `aws ssm start-session --target <instance-id>`, then `journalctl -u quickdesk -f`.
